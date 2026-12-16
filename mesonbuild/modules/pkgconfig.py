@@ -434,6 +434,11 @@ class PkgConfigModule(NewExtensionModule):
             if name.startswith('lib'):
                 name = name[3:]
             return name
+        # Vali import libraries are named foo.dll.lib. clang resolves
+        # -lfoo.dll to that file, while -lfoo would look for foo.lib.
+        if isinstance(l, build.SharedLibrary) and l.import_filename \
+                and l.environment.machines[l.for_machine].is_vali():
+            return l.import_filename[:-len('.lib')]
         # Nothing special
         if not l.name_prefix_set:
             return l.name
