@@ -507,8 +507,9 @@ class Environment:
     def get_shared_lib_dir(self) -> str:
         "Install dir for the shared library"
         m = self.machines.host
-        # Windows has no RPATH or similar, so DLLs must be next to EXEs.
-        if m.is_windows() or m.is_cygwin():
+        # Windows and Vali have no RPATH or similar, so DLLs must be next to
+        # EXEs.
+        if m.is_windows() or m.is_cygwin() or m.is_vali():
             return self.get_bindir()
         return self.get_libdir()
 
