@@ -151,7 +151,9 @@ def guess_nix_linker(env: 'Environment', compiler: T.List[str], comp_class: T.Ty
         _, newo, newerr = Popen_safe_logged(cmd, msg='Detecting LLD linker via')
 
         lld_cls: T.Type[DynamicLinker]
-        if 'ld64.lld' in newerr:
+        if system == 'vali':
+            lld_cls = linkers.ValiDynamicLinker
+        elif 'ld64.lld' in newerr:
             lld_cls = linkers.LLVMLD64DynamicLinker
         else:
             lld_cls = linkers.LLVMDynamicLinker
