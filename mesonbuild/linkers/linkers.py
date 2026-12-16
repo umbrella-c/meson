@@ -301,6 +301,17 @@ class DynamicLinker(metaclass=mesonlib.SimpleABC):
         """Arguments to make all warnings errors."""
         return []
 
+    def get_link_check_args(self) -> T.List[str]:
+        """Arguments to make link checks reliable.
+
+        Some linkers accept unknown options with a warning and still exit
+        successfully, so a link check cannot tell whether an option is
+        supported. Such linkers can return flags here that turn those
+        warnings into errors. These flags are only used for compile/link
+        checks, never for real links.
+        """
+        return []
+
     def headerpad_args(self) -> T.List[str]:
         # Only used by the Apple linker
         return []
@@ -1075,6 +1086,85 @@ class LLVMDynamicLinker(GnuLikeDynamicLinkerMixin, PosixDynamicLinkerMixin, Dyna
             return self._apply_prefix(['--subsystem', value])
         else:
             raise mesonlib.MesonBugException(f'win_subsystem: {value} not handled in lld linker. This should not be possible.')
+
+
+class ValiDynamicLinker(PosixDynamicLinkerMixin, DynamicLinker):
+
+    """Representation of the Vali linker.
+
+    Vali uses lld's COFF/VPE frontend through the clang driver. The driver
+    turns ``-shared`` into the right ``lld-link -dll`` invocation and creates
+    an import library next to the DLL, so most GNU ld arguments must not be
+    passed at all. Unknown arguments are only warnings for lld-link, which
+    makes link checks unreliable; ``get_link_check_args()`` returns ``-WX``
+    so Meson's link checks fail for unsupported GNU options.
+    """
+
+    id = 'ld.lld.vali'
+
+    def __init__(self, exelist: T.List[str], env: Environment,
+                 for_machine: mesonlib.MachineChoice, prefix_arg: T.Optional[LinkerOptionStyle],
+                 always_args: T.List[str], *, system: str = 'unknown system',
+                 version: str = 'unknown version'):
+        # Do not run LLVMDynamicLinker's _supports_flag probes: lld-link
+        # accepts every unknown GNU option with a warning, so they would all
+        # report success.
+        DynamicLinker.__init__(self, exelist, env, for_machine, prefix_arg,
+                               always_args, system=system, version=version)
+
+    def get_std_shared_lib_args(self) -> T.List[str]:
+        # The clang driver adds -dll, -implib:, -entry: and -out: itself.
+        return ['-shared']
+
+    def get_soname_args(self, prefix: str, shlib_name: str, suffix: str,
+                        soversion: str, darwin_versions: T.Tuple[str, str]
+                        ) -> T.List[str]:
+        # Vali DLLs have no soname or versioned filename.
+        return []
+
+    def get_asneeded_args(self) -> T.List[str]:
+        return []
+
+    def no_undefined_args(self) -> T.List[str]:
+        # lld-link errors on undefined symbols in a DLL by default.
+        return []
+
+    def get_allow_undefined_args(self) -> T.List[str]:
+        return []
+
+    def get_link_check_args(self) -> T.List[str]:
+        # lld-link warns about unknown arguments but exits successfully.
+        # -WX turns those warnings into errors so link checks are reliable.
+        return self._apply_prefix('-WX')
+
+    def get_link_whole_for(self, args: T.List[str]) -> T.List[str]:
+        if not args:
+            return args
+        # lld-link has no --no-whole-archive. Use the per-file form so the
+        # C runtime import libraries are not pulled in wholesale.
+        result: T.List[str] = []
+        for arg in args:
+            result.extend(self._apply_prefix('-wholearchive:' + arg))
+        return result
+
+    def build_rpath_args(self, build_dir: str, from_dir: str, target: BuildTarget,
+                         extra_paths: T.Optional[T.List[str]] = None
+                         ) -> T.Tuple[T.List[str], T.Set[bytes]]:
+        # Vali has no rpath. Passing -rpath would make lld-link treat the
+        # path as an input file.
+        return ([], set())
+
+    def get_pie_args(self) -> T.List[str]:
+        return []
+
+    def get_optimization_link_args(self, optimization_level: str) -> T.List[str]:
+        return []
+
+    def import_library_args(self, implibname: str) -> T.List[str]:
+        return self._apply_prefix('-implib:' + implibname)
+
+    def gen_vs_module_defs_args(self, defsfile: str) -> T.List[str]:
+        return self._apply_prefix('-def:' + defsfile)
 
 
 class ZigCCDynamicLinker(LLVMDynamicLinker):
