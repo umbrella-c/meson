@@ -167,6 +167,7 @@ DEFAULT_STATIC_LIBRARY_NAMES: T.Mapping[str, T.Tuple[str, str]] = {
     'windows': ('', 'lib'),
     'darwin': ('lib', 'a'),
     'cygwin': ('lib', 'a'),
+    'vali': ('lib', 'a'),
 }
 
 DEFAULT_SHARED_LIBRARY_NAMES: T.Mapping[str, T.Tuple[str, str, str]] = {
@@ -174,6 +175,7 @@ DEFAULT_SHARED_LIBRARY_NAMES: T.Mapping[str, T.Tuple[str, str, str]] = {
     'windows': ('', 'dll', 'dll.lib'),
     'darwin': ('lib', 'dylib', ''),
     'cygwin': ('cyg', 'dll', 'dll.a'),
+    'vali': ('', 'dll', 'dll.lib'),
 }
 
 def _process_install_tag(install_tag: T.Optional[T.List[T.Optional[str]]],
@@ -1958,6 +1960,8 @@ class BuildTarget(Target):
             return 'windows'
         elif m.is_darwin():
             return 'darwin'
+        elif m.system == 'vali':
+            return 'vali'
         else:
             return 'unix'
 
@@ -2609,8 +2613,14 @@ class SharedLibrary(BuildTarget, LinkableTarget):
             filename_tpl = '{0.prefix}{0.name}.{0.suffix}'
             create_debug_file = True
         # C, C++, Swift, Vala
-        # Only Windows and OS/2 uses a separate import library for linking
+        # Only Windows, OS/2 and Vali use a separate import library for linking
         # For all other targets/platforms import_filename stays None
+        elif self.environment.machines[self.for_machine].is_vali():
+            # Shared library is of the form foo.dll, import library foo.dll.lib
+            prefix = prefix if prefix is not None else ''
+            suffix = suffix if suffix is not None else 'dll'
+            import_filename_tpl = '{0.prefix}{0.name}.' + (import_suffix or 'dll.lib')
+            filename_tpl = '{0.prefix}{0.name}.{0.suffix}'
         elif self.environment.machines[self.for_machine].is_windows():
             suffix = suffix if suffix is not None else 'dll'
             if self.uses_rust():

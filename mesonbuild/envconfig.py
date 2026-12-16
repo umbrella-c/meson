@@ -318,6 +318,12 @@ class MachineInfo(HoldableObject):
         """
         return self.system == 'cygwin'
 
+    def is_vali(self) -> bool:
+        """
+        Machine is vali?
+        """
+        return self.system == 'vali'
+
     @lazy_property
     def pure_path_class(self) -> T.Type[PurePath]:
         """Get the appropriate PurePath class for this machine."""
