@@ -367,6 +367,7 @@ class CLikeCompiler(Compiler):
 
         if mode is CompileCheckMode.LINK:
             largs += self.get_linker_always_args()
+            largs += self.linker.get_link_check_args()
 
             ld_value = self.environment.lookup_binary_entry(self.for_machine, self.language + '_ld')
             if ld_value is not None:
@@ -1364,7 +1365,7 @@ class CLikeCompiler(Compiler):
         return self._has_multi_arguments(args, 'extern int i;\nint i;\n')
 
     def _has_multi_link_arguments(self, args: T.List[str], code: str) -> T.Tuple[bool, bool]:
-        args = self.linker.fatal_warnings() + args
+        args = self.linker.get_link_check_args() + args
         args = self.linker_to_compiler_args(args)
         return self.has_arguments(args, code, mode=CompileCheckMode.LINK)
 
